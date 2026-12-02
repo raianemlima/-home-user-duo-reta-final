@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { BrandLogo } from "@/components/BrandLogo";
 
-// Contato para pedidos de exclusão: pendente de confirmação com o Cursos DUO (spec §12).
-const CONTACT = "[e-mail de contato a confirmar com o DUO]";
+// Contato do Cursos DUO para dúvidas sobre os dados e pedidos de exclusão.
+const CONTACT = "contato@cursosduo.com.br";
 
 export default function PrivacyPage() {
   return <main className="content prose">
@@ -14,7 +14,9 @@ export default function PrivacyPage() {
     <h2>Para quê</h2>
     <p>Somente para o seu estudo dentro do curso. Ninguém além de você vê seus grifos e anotações. A equipe vê apenas quem tem acesso ao app.</p>
     <h2>Exclusão</h2>
-    <p>Para pedir a exclusão dos seus dados, escreva para {CONTACT}.</p>
+    <p>Para pedir a exclusão dos seus dados, escreva para <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.</p>
+    <h2>Contato</h2>
+    <p>Dúvidas sobre os seus dados ou sobre esta página: <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.</p>
     <p><Link href="/login">Voltar</Link></p>
   </main>;
 }
