@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { bankDisciplinesFor, questionBankHref } from "@/lib/questions/day-link";
 import { WEEKDAY_NAMES } from "@/lib/study-plan";
 import { activityKeys, weekDates } from "@/lib/study-progress";
+import { daySchedule, tempoToSeconds } from "@/lib/study-timer";
+import { StartTimerButton, StudyStart, TimerPanel, useStudyStart } from "@/components/StudyTimer";
 import { vadeFor, vadeMaterial } from "@/lib/vade";
 
 type Activity = { titulo: string; tempo: string; links: { href: string; rotulo: string }[] };
@@ -39,6 +41,8 @@ function annexFor(title: string, annexes: { titulo: string; index: number }[]) {
 export function StudyPlanView() {
   const [content, setContent] = useState<Content | null>(null); const [error, setError] = useState("");
   const [day, setDay] = useState(() => new Date().getDay()); const [open, setOpen] = useState<number | null>(null);
+  // Hora em que o aluno começa a estudar hoje: dá o horário de cada atividade.
+  const [studyStart, setStudyStart] = useStudyStart();
   // Atividades concluídas nesta semana, por "data|atividade". null: a marcação não está disponível.
   const week = useMemo(() => weekDates(new Date()), []);
   const [done, setDone] = useState<Set<string> | null>(null); const [saving, setSaving] = useState<string | null>(null); const [progressError, setProgressError] = useState("");
@@ -89,6 +93,11 @@ export function StudyPlanView() {
   const doneIn = (item: Day) => keysOf(item).filter((key) => done?.has(`${week[item.dia]}|${key}`)).length;
   const dayKeys = current ? keysOf(current) : [];
   const dayDone = current ? doneIn(current) : 0;
+  // Horários do dia a partir de "Começo às", com o tempo de cada atividade previsto no cronograma.
+  const seconds = activities.map((activity) => tempoToSeconds(activity.tempo));
+  const schedule = daySchedule(studyStart, seconds);
+  // Fim do cronômetro: "Marcar como concluída" marca a atividade da data em que o cronômetro começou.
+  const finishActivity = (id: string) => { const [dia, ...rest] = id.split("|"); if (!done?.has(id)) void toggle(dia, rest.join("|")); };
   const weekTotal = days.reduce((sum, item) => sum + (item.atividades?.length ?? 0), 0);
   const weekDone = days.reduce((sum, item) => sum + doneIn(item), 0);
   const show = (index: number) => { setOpen(index); requestAnimationFrame(() => document.getElementById(`anexo-${index}`)?.scrollIntoView({ behavior: "smooth", block: "start" })); };
@@ -101,6 +110,7 @@ export function StudyPlanView() {
       <div className="plan-progress-bar" role="progressbar" aria-label={`Atividades concluídas em ${WEEKDAY_NAMES[day].toLowerCase()}`} aria-valuemin={0} aria-valuemax={activities.length} aria-valuenow={dayDone}><span style={{ width: `${Math.round((100 * dayDone) / activities.length)}%` }} /></div>
       {progressError && <p className="auth-error" role="alert">{progressError}</p>}
     </section>}
+    {current && activities.length > 0 && <StudyStart total={schedule.total} fim={schedule.fim} value={studyStart} onChange={setStudyStart} />}
     {current && activities.length > 0 && <ol className="plan-activities" aria-label="Atividades do dia">{activities.map((activity, position) => {
       const trail = annexFor(activity.titulo, annexes);
       // "Questões do dia" abre primeiro o banco do app nas disciplinas do dia; a trilha de cada disciplina, as questões dela.
@@ -110,6 +120,8 @@ export function StudyPlanView() {
       const doneKey = `${week[day]}|${dayKeys[position]}`; const isDone = Boolean(done?.has(doneKey));
       return <li key={position} className={`plan-activity${isDone ? " is-done" : ""}`}>
         <div className="plan-activity-head"><span className="plan-activity-n" aria-hidden={isDone || undefined}>{isDone ? "✓" : position + 1}</span><strong>{activity.titulo}</strong>{activity.tempo && <span className="badge">{activity.tempo}</span>}</div>
+        {schedule.slots[position] && <p className="plan-activity-time">🕒 {schedule.slots[position]!.inicio} – {schedule.slots[position]!.fim}</p>}
+        {seconds[position] && !isDone && <StartTimerButton id={doneKey} titulo={activity.titulo} seconds={seconds[position]!} />}
         {done && <button type="button" className={`plan-check${isDone ? " is-on" : ""}`} aria-pressed={isDone} disabled={saving === doneKey} onClick={() => void toggle(week[day], dayKeys[position])}>
           <span className="plan-check-box" aria-hidden="true">{isDone ? "✓" : ""}</span>Atividade concluída
         </button>}
@@ -134,5 +146,6 @@ export function StudyPlanView() {
     </section>}
     {content.geral && <details className="plan-general" open={!days.length}><summary>Orientações e visão geral da semana</summary><div className="plan-html" dangerouslySetInnerHTML={{ __html: content.geral }} /></details>}
     <p><Link href="/">← Trocar de cronograma</Link></p>
+    <TimerPanel onFinishActivity={done ? finishActivity : undefined} isDone={(id) => Boolean(done?.has(id))} />
   </div>;
 }

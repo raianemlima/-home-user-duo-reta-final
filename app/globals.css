@@ -452,3 +452,22 @@ label { display: grid; gap: .35rem; font-weight: 600; font-size: .9rem; }
 :root[data-theme="dark"] .paragraph.fx-box { background: var(--bx-d); color: var(--text); }
 /* Títulos das seções como no PDF: verde, com letras espaçadas. */
 .section-head h1, .section-subhead { color: var(--brand); letter-spacing: .04em; }
+
+/* Cronograma: horário de cada atividade ("Começo às") e cronômetro da atividade num painel fixo no pé da tela. */
+.timer-start-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); margin: 0 0 var(--s-3); padding: var(--s-3) var(--s-4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); }
+.timer-start-label { display: inline-flex; align-items: center; gap: var(--s-2); font-weight: 700; }
+.timer-start-label input { min-height: 44px; padding: 0 var(--s-2); border: 1px solid var(--border-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-variant-numeric: tabular-nums; }
+.plan-activity-time { margin: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+.timer-start { justify-self: start; }
+.timer-running-tag { justify-self: start; color: var(--accent-text); font-weight: 700; }
+.timer-panel { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(1rem + env(safe-area-inset-bottom)); width: min(640px, calc(100vw - 2rem)); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); background: var(--surface); border: 1px solid var(--border); border-left: 6px solid var(--accent); border-radius: var(--r-md); box-shadow: 0 12px 30px rgba(0,0,0,.2); z-index: 32; }
+.timer-panel.is-finished { border-left-color: var(--danger); background: var(--tip-bg); }
+.timer-panel-info { flex: 1 1 14rem; min-width: 0; }
+.timer-panel-title { margin: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.timer-panel-clock { margin: 0; font-size: 1.8rem; font-weight: 700; line-height: 1.2; color: var(--accent-text); font-variant-numeric: tabular-nums; }
+.timer-panel-bar { height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; margin-top: var(--s-1); }
+.timer-panel-bar > span { display: block; height: 100%; background: var(--accent); transition: width .9s linear; }
+.timer-panel-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+/* O painel não cobre o fim da página nem, no celular, a barra de navegação. */
+.plan-view:has(.timer-panel) { padding-bottom: 12rem; }
+@media (max-width: 767px) { .timer-panel { bottom: calc(64px + env(safe-area-inset-bottom)); } }
