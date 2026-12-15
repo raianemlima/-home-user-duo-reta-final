@@ -32,7 +32,12 @@ describe("proxy", () => {
     expect((await go("/api/destaques")).status).toBe(401);
   });
   it("páginas públicas abrem sem sessão", async () => {
-    for (const path of ["/login", "/privacidade", "/auth/confirm"]) expect(location(await go(path))).toBeNull();
+    for (const path of ["/login", "/esqueci-senha", "/privacidade", "/auth/confirm", "/auth/recuperar"]) expect(location(await go(path))).toBeNull();
+  });
+  it("a tela de nova senha exige sessão (só o link do e-mail a abre)", async () => {
+    expect(location(await go("/redefinir-senha"))).toBe("/login?next=%2Fredefinir-senha");
+    user = { id: "a" }; profile = { role: "aluno", active: true };
+    expect(location(await go("/redefinir-senha"))).toBeNull();
   });
   it("aluno em /equipe volta para o início; em /api/equipe recebe 403", async () => {
     user = { id: "a" }; profile = { role: "aluno", active: true };
