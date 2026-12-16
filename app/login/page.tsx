@@ -26,7 +26,7 @@ function LoginForm() {
       {error && <p className="auth-error" role="alert">{error}</p>}
       <button className="button primary full" type="submit" disabled={busy || !password}>{busy ? "Entrando…" : "Entrar"}</button>
     </form>
-    <p className="auth-footnote"><a href="/privacidade">Privacidade</a></p>
+    <p className="auth-footnote"><a href="/esqueci-senha">Esqueci minha senha</a> · <a href="/privacidade">Privacidade</a></p>
   </div>;
 }
 

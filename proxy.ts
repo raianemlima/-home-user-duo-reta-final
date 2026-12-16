@@ -6,7 +6,7 @@ import { getSupabaseConfig } from "@/lib/supabase/config";
 // Mesmos nomes de lib/server/identity.ts (que não pode ser importado aqui por ser "server-only").
 const IDENTITY = { id: "x-duo-uid", email: "x-duo-email", role: "x-duo-role" } as const;
 
-const PUBLIC_PATHS = ["/login", "/configuracao", "/privacidade"];
+const PUBLIC_PATHS = ["/login", "/esqueci-senha", "/configuracao", "/privacidade"];
 
 // Segue a requisição com a política de conteúdo desta resposta. O nonce vai para a página no cabeçalho interno e na
 // própria política (é dela que o Next o lê para marcar os scripts que gera); o valor vindo do navegador é sobrescrito.

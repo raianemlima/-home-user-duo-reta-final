@@ -50,7 +50,13 @@ Os ebooks do curso **não** são versionados neste repositório (direitos autora
    - em URL Configuration, adicione `https://SEU_DOMINIO/auth/confirm` às Redirect URLs;
    - alunos criados em Equipe › Alunos entram com a senha padrão (`ALUNO_SENHA_PADRAO`) e são levados a **trocar a senha no primeiro acesso**;
      cada aluno só mantém **uma sessão ativa** (ao entrar em outro aparelho, o anterior é encerrado; a equipe pode usar vários);
-   - o login é por **e-mail e senha**: não depende de e-mail enviado pelo Supabase. Só entra quem foi criado em
+   - **Esqueci minha senha** (`/esqueci-senha`): o aluno digita o e-mail e recebe um link; o link abre `/auth/recuperar`, que leva à tela
+     **Crie uma nova senha** (`/redefinir-senha`) e encerra as sessões dos outros aparelhos. Isto **depende do e-mail do Supabase**:
+     (1) adicione `https://SEU_DOMINIO/auth/recuperar` às Redirect URLs; (2) em Authentication → Emails → *Reset password*, use o link
+     `{{ .SiteURL }}/auth/recuperar?token_hash={{ .TokenHash }}&type=recovery` (funciona mesmo se o aluno abrir o e-mail em outro
+     aparelho; o modelo padrão com `?code=` só vale no mesmo navegador); (3) configure um SMTP próprio (Authentication → SMTP): o
+     envio padrão do Supabase tem limite de poucos e-mails por hora. A resposta é a mesma para qualquer e-mail, cadastrado ou não.
+   - o login é por **e-mail e senha** e não depende de e-mail enviado pelo Supabase (só a recuperação de senha depende). Só entra quem foi criado em
      Equipe › Alunos (ou em Authentication → Users); com o cadastro aberto desligado, ninguém mais se cria.
 3. **Primeiro usuário da equipe**: convide pelo painel do Supabase e rode no SQL Editor:
    `insert into public.profiles(user_id, email, role) select id, email, 'equipe' from auth.users where email = 'equipe@cursosduo.com.br';`
