@@ -3,7 +3,7 @@ import type { PdfTable } from "@/lib/extraction/pdf-tables";
 import type { LayoutBlock, RawItem } from "@/lib/extraction/types";
 
 type Cell = { x0: number; x1: number; text: string };
-type Line = { y: number; x0: number; x1: number; fontSize: number; cells: Cell[]; text: string; chars: number; zone: "header" | "footer" | "body" };
+type Line = { y: number; x0: number; x1: number; fontSize: number; cells: Cell[]; text: string; chars: number; zone: "header" | "footer" | "body"; noteStart?: boolean; refs?: string[] };
 
 export const HEADER_ZONE = 0.11;
 export const FOOTER_ZONE = 0.09;
@@ -27,6 +27,23 @@ function unspace(items: RawItem[]): RawItem[] {
   return items.map((item) => (SPACED_WORD.test(item.text.trim()) ? { ...item, text: item.text.trim().replace(/ /g, "") } : item));
 }
 
+// Número de nota de rodapé sobrescrito: só algarismos, letra bem menor que a da linha e acima da linha de base.
+// No texto ele vira algarismo sobrescrito colado à palavra ("9.099/95⁶⁷"), e não "9.099/9567"; no começo da linha é o
+// número que abre a própria nota ("67 § 3º …").
+const SUPERSCRIPT_DIGITS = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+// Números sobrescritos de uma página (chamadas de nota), olhando todos os itens, inclusive os de tabelas.
+export function superscriptRefs(items: RawItem[]): string[] {
+  const body = median(items.filter((item) => item.text.trim().length > 3).map((item) => item.fontSize));
+  return items.filter((item) => /^\d{1,3}$/.test(item.text.trim()) && body > 0 && item.fontSize <= body * 0.85).map((item) => item.text.trim());
+}
+export const toSuperscript = (digits: string) => digits.replace(/\d/g, (digit) => SUPERSCRIPT_DIGITS[Number(digit)]);
+function superscriptMarks(sorted: RawItem[], fontSize: number): Set<RawItem> {
+  const regular = sorted.filter((item) => item.fontSize > fontSize * 0.85);
+  if (!regular.length) return new Set();
+  const baseline = median(regular.map((item) => item.y));
+  return new Set(sorted.filter((item) => /^\d{1,3}$/.test(item.text.trim()) && item.fontSize <= fontSize * 0.85 && item.y > baseline + item.fontSize * 0.15));
+}
+
 function buildLines(items: RawItem[], pageHeight: number): Line[] {
   const real = items.filter((item) => item.text.trim()).sort((a, b) => b.y - a.y || a.x - b.x);
   const groups: RawItem[][] = [];
@@ -39,18 +56,26 @@ function buildLines(items: RawItem[], pageHeight: number): Line[] {
   return groups.map((group) => {
     const sorted = unspace([...group].sort((a, b) => a.x - b.x));
     const fontSize = Math.max(...sorted.map((item) => item.fontSize));
+    const marks = superscriptMarks(sorted, fontSize);
+    const noteStart = marks.has(sorted[0]) && sorted.length > 1;
     const cells: Cell[] = [];
+    const refs: string[] = [];
     for (const item of sorted) {
       const last = cells[cells.length - 1];
       const gap = last ? item.x - last.x1 : 0;
+      const mark = marks.has(item) && !(noteStart && item === sorted[0]);
+      if (mark) refs.push(item.text.trim());
+      if (mark && last) { last.text = last.text.replace(/\s+$/, "") + toSuperscript(item.text.trim()); last.x1 = Math.max(last.x1, item.x + item.width); continue; }
       if (!last || gap > fontSize * GAP_FACTOR) cells.push({ x0: item.x, x1: item.x + item.width, text: item.text.trim() });
-      else { last.text += (gap > fontSize * 0.15 || /\s$/.test(last.text) ? " " : "") + item.text.trim(); last.x1 = Math.max(last.x1, item.x + item.width); }
+      else { last.text += (gap > fontSize * 0.15 || /\s$/.test(last.text) || (noteStart && cells.length === 1 && last.text === sorted[0].text.trim()) ? " " : "") + item.text.trim(); last.x1 = Math.max(last.x1, item.x + item.width); }
     }
     cells.forEach((cell) => { cell.text = collapseSpaces(cell.text); });
-    const y = group[0].y;
+    // A linha de base (e não o número sobrescrito, que fica mais alto) decide a ordem e a zona da linha.
+    const regular = sorted.filter((item) => !marks.has(item));
+    const y = regular.length ? median(regular.map((item) => item.y)) : group[0].y;
     const zone = y > pageHeight * (1 - HEADER_ZONE) ? "header" : y < pageHeight * FOOTER_ZONE ? "footer" : "body";
     const text = cells.map((cell) => cell.text).join(" ");
-    return { y, x0: cells[0].x0, x1: cells[cells.length - 1].x1, fontSize, cells, text, chars: text.replace(/\s/g, "").length, zone };
+    return { y, x0: cells[0].x0, x1: cells[cells.length - 1].x1, fontSize, cells, text, chars: text.replace(/\s/g, "").length, zone, noteStart, refs };
   });
 }
 
@@ -136,14 +161,25 @@ function groupPieces(segment: Segment): Piece[] {
   return pieces;
 }
 
-export function buildLayout(items: RawItem[], page: { width: number; height: number }, tables: PdfTable[] = []): LayoutBlock[] {
+// `pageRefs`: números sobrescritos da página inteira, inclusive os que ficaram dentro de tabelas (fora de `items`).
+export function buildLayout(items: RawItem[], page: { width: number; height: number }, tables: PdfTable[] = [], pageRefs: string[] = []): LayoutBlock[] {
   const lines = buildLines(items, page.height);
   const tableBlocks: LayoutBlock[] = tables.map((table) => ({ kind: "table", text: table.text, fontSize: table.fontSize, y: table.top, column: null, heading: false, source: "text-layer" }));
   if (!lines.length) return tableBlocks;
   const bodyCandidates = lines.filter((line) => line.zone === "body");
   const weighted = bodyCandidates.flatMap((line) => Array.from({ length: Math.max(1, Math.round(line.chars / 10)) }, () => line.fontSize));
   const bodyFont = median(weighted) || median(lines.map((line) => line.fontSize));
-  const isFootnote = (line: Line) => line.zone === "body" && line.y < page.height * 0.4 && line.fontSize <= bodyFont * 0.88;
+  // Nota de rodapé: letra menor no pé da página ou, quando a nota usa a mesma letra do texto (comum nos PDFs exportados
+  // do Word), a área que começa na primeira linha aberta por número sobrescrito na metade de baixo da página.
+  // Nota cujo número de abertura vem em tamanho normal ("141 Art. 1.814…"): vale se o mesmo número aparece sobrescrito
+  // no texto desta página.
+  const refs = new Set([...pageRefs, ...lines.flatMap((line) => line.refs ?? [])]);
+  for (const line of lines) {
+    const number = /^(\d{1,3})\s+\S/.exec(line.text)?.[1];
+    if (!line.noteStart && number && refs.has(number) && line.y < page.height * 0.6) line.noteStart = true;
+  }
+  const noteTop = Math.max(-Infinity, ...lines.filter((line) => line.zone === "body" && line.noteStart && line.y < page.height * 0.6).map((line) => line.y));
+  const isFootnote = (line: Line) => line.zone === "body" && ((line.y < page.height * 0.4 && line.fontSize <= bodyFont * 0.88) || line.y <= noteTop);
   const footnotes = bodyCandidates.filter(isFootnote);
   const body = bodyCandidates.filter((line) => !isFootnote(line));
   const blocks: LayoutBlock[] = [];
