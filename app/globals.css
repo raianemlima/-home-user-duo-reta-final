@@ -233,6 +233,8 @@ label { display: grid; gap: .35rem; font-weight: 600; font-size: .9rem; }
 .paragraph-tip { background: var(--tip-bg); border-left: 4px solid var(--tip-border); padding: .75rem 1rem; border-radius: 0 10px 10px 0; }
 .paragraph-table { font-size: .92em; background: var(--surface); border: 1px solid var(--border); padding: .75rem; border-radius: var(--r-md); overflow-x: auto; }
 .paragraph-footnote { font-size: .85em; color: var(--muted); }
+/* Notas de rodapé escondidas por padrão; o botão "Mostrar notas de rodapé" do leitor as traz de volta. */
+.reader.notes-hidden .paragraph-footnote { display: none; }
 .section-nav { display: flex; justify-content: space-between; gap: .75rem; margin: 2rem 0; max-width: 72ch; }
 
 @media (max-width: 1023px) {
@@ -471,3 +473,6 @@ label { display: grid; gap: .35rem; font-weight: 600; font-size: .9rem; }
 /* O painel não cobre o fim da página nem, no celular, a barra de navegação. */
 .plan-view:has(.timer-panel) { padding-bottom: 12rem; }
 @media (max-width: 767px) { .timer-panel { bottom: calc(64px + env(safe-area-inset-bottom)); } }
+
+/* Equipe: formato em que cada material deve ser enviado. */
+.staff-format-hint { margin: .25rem 0; padding: .5rem .75rem; border-radius: var(--r-md); background: var(--surface-2); font-size: .9rem; }

@@ -48,11 +48,22 @@ function PreviewPanel({ versionId, onDone }: { versionId: string; onDone: (messa
   </div>;
 }
 
+// Formato que cada material deve ser enviado, para a leitura sair certa sem ajuste nenhum:
+// ebooks em PDF (exportado do Word): mantém negrito, cores e caixas ("Aplicar formatação do PDF") e as notas saem do texto;
+// Vade Esperto em Word (.docx): os artigos de lei e as notas de rodapé vêm exatamente como no arquivo.
+export function recommendedFormat(slug: string): { ext: "pdf" | "docx"; label: string; hint: string } {
+  return isVadeDiscipline(slug)
+    ? { ext: "docx", label: "Word (.docx)", hint: "Envie o Vade Esperto em Word (.docx), o arquivo original editável. Não envie o PDF." }
+    : { ext: "pdf", label: "PDF", hint: "Envie o ebook em PDF (o arquivo exportado do Word, não digitalizado). Não envie o Word." };
+}
+
 export function DisciplineRow({ discipline, onChange }: { discipline: Discipline; onChange: () => void }) {
   const [status, setStatus] = useState(""); const [busy, setBusy] = useState(false); const [preview, setPreview] = useState<string | null>(null); const [labelText, setLabelText] = useState("");
   async function send(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]; event.target.value = "";
     if (!file) return;
+    const expected = recommendedFormat(discipline.slug);
+    if (!file.name.toLowerCase().endsWith(`.${expected.ext}`) && !window.confirm(`${discipline.title} deve ser enviado em ${expected.label}. Este arquivo é ${file.name.split(".").pop()?.toUpperCase()}, e a leitura no app pode sair com erros (notas no meio do texto, formatação perdida). Enviar mesmo assim?`)) return;
     setBusy(true);
     try {
       setStatus("Enviando o arquivo…");
@@ -100,7 +111,8 @@ export function DisciplineRow({ discipline, onChange }: { discipline: Discipline
         ? <button className="button danger" onClick={removePublished} disabled={busy}>Excluir material publicado</button>
         : !isVadeDiscipline(discipline.slug) && <button className="button danger" onClick={removeDiscipline} disabled={busy}>Excluir disciplina</button>}</div>
     {discipline.drafts.map((draft) => <p key={draft.id}>Rascunho “{draft.label}” <button className="button ghost" onClick={() => setPreview(draft.id)}>Revisar</button></p>)}
-    <div className="staff-upload"><label>Rótulo da nova versão<input value={labelText} onChange={(event) => setLabelText(event.target.value)} maxLength={120} placeholder="Automático: Atualizado em (data que consta no material ou no nome do arquivo)" /></label><label className="button">{busy ? "Aguarde…" : "Enviar ebook (PDF ou DOCX)"}<input type="file" accept=".pdf,.docx" onChange={send} disabled={busy} className="visually-hidden" /></label></div>
+    <p className="staff-format-hint"><strong>Formato: {recommendedFormat(discipline.slug).label}.</strong> {recommendedFormat(discipline.slug).hint}</p>
+    <div className="staff-upload"><label>Rótulo da nova versão<input value={labelText} onChange={(event) => setLabelText(event.target.value)} maxLength={120} placeholder="Automático: Atualizado em (data que consta no material ou no nome do arquivo)" /></label><label className="button">{busy ? "Aguarde…" : `Enviar em ${recommendedFormat(discipline.slug).label}`}<input type="file" accept={recommendedFormat(discipline.slug).ext === "pdf" ? ".pdf,.docx" : ".docx,.pdf"} onChange={send} disabled={busy} className="visually-hidden" /></label></div>
     {status && <p role="status">{status}</p>}
     {preview && <PreviewPanel versionId={preview} onDone={(message) => { setPreview(null); setStatus(message); onChange(); }} />}
   </li>;
