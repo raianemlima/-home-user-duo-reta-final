@@ -23,7 +23,8 @@ export const extractionHandlerV2: StageHandler = {
   stage: "extraction",
   scope: "document",
   // 5: tabelas do PDF reconstruídas pelas bordas; mesclagem vertical nas tabelas do Word e do PDF.
-  version: "5",
+  // 6: notas de rodapé do PDF pelo número sobrescrito (mesma letra do texto) e chamada como algarismo sobrescrito.
+  version: "6",
   async inputKey({ stage, deps }) {
     const document = stage.subjectId ? await deps.loadDocument(stage.subjectId) : null;
     if (!document) throw new StageError("Documento da fonte não encontrado.", false);
