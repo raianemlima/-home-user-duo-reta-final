@@ -20,16 +20,28 @@ function saveTocHidden(hidden: boolean) {
   tocListeners.forEach((listener) => listener());
 }
 
+// Notas de rodapé: escondidas por padrão para não poluir a leitura; o aluno mostra quando quiser (vale para as próximas seções).
+const NOTES_KEY = "duo:notas-de-rodape";
+const notesListeners = new Set<() => void>();
+const readNotesShown = () => { try { return window.localStorage.getItem(NOTES_KEY) === "1"; } catch { return false; } };
+const subscribeNotes = (listener: () => void) => { notesListeners.add(listener); return () => { notesListeners.delete(listener); }; };
+function saveNotesShown(shown: boolean) {
+  try { window.localStorage.setItem(NOTES_KEY, shown ? "1" : "0"); } catch { /* sem armazenamento: vale só nesta tela */ }
+  notesListeners.forEach((listener) => listener());
+}
+
 export function SectionView({ view, children }: { view: View; children?: React.ReactNode }) {
   const [tocOpen, setTocOpen] = useState(false);
   // No computador o sumário pode ser recolhido para a leitura ficar limpa; a escolha vale para as próximas seções.
   const tocHidden = useSyncExternalStore(subscribeToc, readTocHidden, () => false);
+  const notesShown = useSyncExternalStore(subscribeNotes, readNotesShown, () => false);
   const slug = view.discipline.slug;
   // Página com várias seções curtas: chegando por uma seção do meio (sumário, busca), rola até o título dela.
   useEffect(() => {
     if (view.focusId !== view.section.id) document.getElementById(`s-${view.focusId}`)?.scrollIntoView({ block: "start" });
   }, [view.focusId, view.section.id]);
   const paragraphs = [...view.section.paragraphs, ...view.more.flatMap((section) => section.paragraphs)];
+  const hasNotes = [...view.intro, ...paragraphs].some((paragraph) => paragraph.kind === "footnote");
   // Títulos das seções seguintes da página; título sem texto próprio ("TÍTULO IV", "CAPÍTULO I") vai junto do próximo.
   // Artigo de lei: o próprio texto já começa com "Art. 5º" — no meio da página fica só a âncora do sumário, sem repetir.
   const breaks: Record<string, { sectionId: string; label: string; hidden?: boolean }[]> = {};
@@ -41,10 +53,10 @@ export function SectionView({ view, children }: { view: View; children?: React.R
   useEffect(() => {
     void fetch("/api/leitura/posicao", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ disciplineId: view.discipline.id, sectionId: view.section.id }) }).catch(() => undefined);
   }, [view.discipline.id, view.section.id]);
-  return <div className={tocHidden ? "reader toc-hidden" : "reader"}>
+  return <div className={["reader", tocHidden ? "toc-hidden" : "", notesShown ? "" : "notes-hidden"].filter(Boolean).join(" ")}>
     <TocDrawer slug={slug} toc={view.toc} currentIds={view.pageIds} focusId={view.focusId} open={tocOpen} onClose={() => setTocOpen(false)} onCollapse={() => saveTocHidden(true)} />
     <article className="reader-main">
-      <div className="reader-toolbar"><button className="button ghost toc-toggle" onClick={() => setTocOpen(true)}>☰ Sumário</button>{tocHidden && <button className="button ghost toc-show" onClick={() => saveTocHidden(false)} aria-label="Mostrar sumário">☰ Mostrar sumário</button>}{view.hasOriginal && <a className="button ghost" href={`/api/disciplinas/${slug}/original`} download>⬇ PDF original</a>}<FontSize /></div>
+      <div className="reader-toolbar"><button className="button ghost toc-toggle" onClick={() => setTocOpen(true)}>☰ Sumário</button>{tocHidden && <button className="button ghost toc-show" onClick={() => saveTocHidden(false)} aria-label="Mostrar sumário">☰ Mostrar sumário</button>}{hasNotes && <button className="button ghost notes-toggle" onClick={() => saveNotesShown(!notesShown)} aria-pressed={notesShown}>{notesShown ? "Ocultar notas de rodapé" : "Mostrar notas de rodapé"}</button>}{view.hasOriginal && <a className="button ghost" href={`/api/disciplinas/${slug}/original`} download>⬇ PDF original</a>}<FontSize /></div>
       <SearchBox slug={slug} />
       <header className="section-head">
         <p className="eyebrow"><Link href="/">Disciplinas</Link> › {view.discipline.title}{view.section.path.length ? ` › ${view.section.path.join(" › ")}` : ""}</p>

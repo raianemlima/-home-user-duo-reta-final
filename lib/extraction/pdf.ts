@@ -1,4 +1,4 @@
-import { buildLayout } from "@/lib/extraction/layout";
+import { buildLayout, superscriptRefs } from "@/lib/extraction/layout";
 import { continueTable, detectTables, rectsFromOperators, resolveBreaks, vocabulary } from "@/lib/extraction/pdf-tables";
 import { loadPdfjs } from "@/lib/extraction/pdfjs-loader";
 import { ExtractionError, MAX_PDF_PAGES, MIN_TEXT_CHARS, type DocumentExtraction, type ExtractedPage, type ExtractOptions, type ExtractionWarning, type LayoutBlock, type RawItem } from "@/lib/extraction/types";
@@ -32,7 +32,7 @@ export async function extractPdf(bytes: Uint8Array, options: ExtractOptions = {}
       const ops = await page.getOperatorList();
       const size = { width: viewport.width, height: viewport.height };
       const { tables, rest } = detectTables(items, rectsFromOperators(ops.fnArray, ops.argsArray, pdfjs.OPS), size);
-      const blocks = buildLayout(rest, size, tables);
+      const blocks = buildLayout(rest, size, tables, superscriptRefs(items));
       const extracted: ExtractedPage = { page: number, width: viewport.width, height: viewport.height, blocks, charCount: 0, hasTextLayer: false, hasImages: false, blank: false, needsOcr: false, ocr: "not-needed" };
       extracted.charCount = charCountOf(extracted);
       extracted.hasTextLayer = extracted.charCount >= MIN_TEXT_CHARS;
